@@ -1,3 +1,8 @@
 # Week 1: Base without AI
 python-dotenv
 pytest
+
+# Week 2: Agent & Free LLM (Google Gemini)
+langchain-core
+langchain-google-genai
+langgraph

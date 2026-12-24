@@ -62,14 +62,14 @@ refund-support-agent/
 - [x] Day 2: Write `policy.md`
 - [x] Day 3: Create SQLite tables for orders and refunds
 - [x] Day 4: Add 20 fake orders in `seed.py`
-- [ ] Day 5: Write `get_order()` with a customer check
-- [ ] Day 6: Write the refund rules in `rules.py`
-- [ ] Day 7: Test the rules with pytest
+- [x] Day 5: Write `get_order()` with a customer check
+- [x] Day 6: Write the refund rules in `rules.py`
+- [x] Day 7: Test the rules with pytest
 
 ### Week 2: Add the agent
-- [ ] Day 8: Make your first LLM API call
-- [ ] Day 9: Let the LLM call `get_order()`
-- [ ] Day 10: Add `create_refund()`, which must run the rules first
+- [x] Day 8: Make your first LLM API call
+- [x] Day 9: Let the LLM call `get_order()`
+- [x] Day 10: Add `create_refund()`, which must run the rules first
 - [ ] Day 11: Add policy search (RAG)
 - [ ] Day 12: Build the flow in LangGraph
 - [ ] Day 13: Add human approval for big refunds
