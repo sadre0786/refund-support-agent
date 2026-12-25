@@ -70,10 +70,10 @@ refund-support-agent/
 - [x] Day 8: Make your first LLM API call
 - [x] Day 9: Let the LLM call `get_order()`
 - [x] Day 10: Add `create_refund()`, which must run the rules first
-- [ ] Day 11: Add policy search (RAG)
-- [ ] Day 12: Build the flow in LangGraph
-- [ ] Day 13: Add human approval for big refunds
-- [ ] Day 14: Add conversation memory
+- [x] Day 11: Add policy search (RAG)
+- [x] Day 12: Build the flow in LangGraph
+- [x] Day 13: Add human approval for big refunds
+- [x] Day 14: Add conversation memory
 
 ### Week 3: Make it interview ready
 - [ ] Day 15: Build the Streamlit chat screen

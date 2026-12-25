@@ -9,7 +9,9 @@ from typing import Any, Literal
 
 MAX_REFUND_DAYS = 7
 AUTO_APPROVE_LIMIT_RS = 1000.0
-BLOCKING_REFUND_STATUSES = frozenset({"approved", "pending_human", "human_approved"})
+BLOCKING_REFUND_STATUSES = frozenset(
+    {"approved", "pending_human", "human_approved", "human_rejected"}
+)
 
 DecisionType = Literal["approve", "reject", "human_approval"]
 

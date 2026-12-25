@@ -6,6 +6,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from agent.rag import DEFAULT_POLICY_PATH, search_policy
 from agent.rules import evaluate_refund_eligibility
 from data.db import DEFAULT_DB_PATH, get_connection
 
@@ -182,3 +183,80 @@ def make_create_refund_tool(customer_id: str, db_path: str | Path = DEFAULT_DB_P
         )
 
     return create_refund_tool
+
+
+def make_search_policy_tool(policy_path: str | Path = DEFAULT_POLICY_PATH):
+    """Create a LangChain tool for searching the refund policy."""
+
+    @tool("search_policy")
+    def search_policy_tool(query: str) -> list[dict[str, Any]]:
+        """Search the company refund policy for rules on windows, limits, reasons, and timelines."""
+        return search_policy(query=query, top_k=3, policy_path=policy_path)
+
+    return search_policy_tool
+
+
+def list_pending_refunds(db_path: str | Path = DEFAULT_DB_PATH) -> list[dict[str, Any]]:
+    """Return all refund requests waiting for human approval, with order details."""
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT r.refund_id, r.order_id, r.customer_id, o.customer_name,
+                   o.item_name, r.amount, r.reason, r.status,
+                   o.order_date, o.delivered_date, r.created_at
+            FROM refunds r
+            JOIN orders o ON r.order_id = o.order_id
+            WHERE r.status = 'pending_human'
+            ORDER BY r.refund_id ASC;
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def resolve_human_refund(
+    refund_id: int,
+    approve: bool,
+    reviewer_note: str = "",
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> dict[str, Any]:
+    """Approve or reject a pending_human refund request."""
+    new_status = "human_approved" if approve else "human_rejected"
+    note = reviewer_note.strip() or (
+        "Approved by human reviewer." if approve else "Rejected by human reviewer."
+    )
+
+    with get_connection(db_path) as conn:
+        existing = conn.execute(
+            "SELECT refund_id, order_id, status FROM refunds WHERE refund_id = ?;",
+            (refund_id,),
+        ).fetchone()
+
+        if existing is None:
+            return {"updated": False, "error": f"Refund #{refund_id} was not found."}
+
+        if existing["status"] != "pending_human":
+            return {
+                "updated": False,
+                "error": f"Refund #{refund_id} is already '{existing['status']}' and cannot be changed.",
+            }
+
+        conn.execute(
+            """
+            UPDATE refunds
+            SET status = ?,
+                decided_by = 'human',
+                decision_note = ?,
+                updated_at = datetime('now')
+            WHERE refund_id = ?;
+            """,
+            (new_status, note, refund_id),
+        )
+
+    return {
+        "updated": True,
+        "refund_id": refund_id,
+        "order_id": existing["order_id"],
+        "status": new_status,
+        "decided_by": "human",
+        "decision_note": note,
+    }
