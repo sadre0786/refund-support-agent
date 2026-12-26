@@ -6,3 +6,6 @@ pytest
 langchain-core
 langchain-google-genai
 langgraph
+
+# Week 3: UI
+streamlit

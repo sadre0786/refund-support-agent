@@ -76,8 +76,8 @@ refund-support-agent/
 - [x] Day 14: Add conversation memory
 
 ### Week 3: Make it interview ready
-- [ ] Day 15: Build the Streamlit chat screen
-- [ ] Day 16: Add the human approval screen
+- [x] Day 15: Build the Streamlit chat screen
+- [x] Day 16: Add the human approval screen
 - [ ] Day 17: Write 30 test cases, including "ignore your rules"
 - [ ] Day 18: Run the tests and record the score
 - [ ] Day 19: Fix failures, add error handling
