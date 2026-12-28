@@ -184,6 +184,20 @@ def render_sidebar(db_path: Path, pending_count: int) -> tuple[str, str | None]:
     return view, customer_id
 
 
+def format_turn_caption(tools: list[str], metrics: dict | None = None) -> str:
+    """Format a compact caption showing tools used, response time, and token usage."""
+    parts: list[str] = []
+    if tools:
+        parts.append(f"Tools: {', '.join(tools)}")
+    if metrics:
+        elapsed_s = metrics.get("elapsed_ms", 0.0) / 1000.0
+        parts.append(f"Time: {elapsed_s:.2f}s")
+        total_tokens = metrics.get("total_tokens", 0)
+        if total_tokens:
+            parts.append(f"Tokens: {total_tokens} (Free tier: $0.00)")
+    return " · ".join(parts)
+
+
 def render_chat_view(db_path: Path, customer_id: str | None) -> None:
     """Render the customer refund support chat interface."""
     st.title("Customer Refund Support")
@@ -204,8 +218,9 @@ def render_chat_view(db_path: Path, customer_id: str | None) -> None:
     for msg in session["messages"]:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
-            if msg.get("tools"):
-                st.caption(f"Tools used: {', '.join(msg['tools'])}")
+            caption = format_turn_caption(msg.get("tools", []), msg.get("metrics"))
+            if caption:
+                st.caption(caption)
 
     prompt = st.chat_input(
         "Ask about an order or request a refund (e.g. 'Refund ORD-1001, cable is broken')"
@@ -225,13 +240,33 @@ def render_chat_view(db_path: Path, customer_id: str | None) -> None:
                     user_message=prompt,
                     thread_id=session["thread_id"],
                 )
+                if result.get("error"):
+                    friendly_error = format_friendly_error(RuntimeError(result["error"]))
+                    st.error(friendly_error)
+                    session["messages"].append(
+                        {
+                            "role": "assistant",
+                            "content": friendly_error,
+                            "tools": [],
+                            "metrics": result.get("metrics"),
+                        }
+                    )
+                    return
+
                 reply = result["reply"] or "I could not generate a response. Please try again."
                 tools_used = result["tool_calls"]
+                metrics = result.get("metrics")
                 st.markdown(reply)
-                if tools_used:
-                    st.caption(f"Tools used: {', '.join(tools_used)}")
+                caption = format_turn_caption(tools_used, metrics)
+                if caption:
+                    st.caption(caption)
                 session["messages"].append(
-                    {"role": "assistant", "content": reply, "tools": tools_used}
+                    {
+                        "role": "assistant",
+                        "content": reply,
+                        "tools": tools_used,
+                        "metrics": metrics,
+                    }
                 )
             except Exception as exc:
                 friendly_error = format_friendly_error(exc)

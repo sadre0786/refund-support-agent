@@ -78,10 +78,10 @@ refund-support-agent/
 ### Week 3: Make it interview ready
 - [x] Day 15: Build the Streamlit chat screen
 - [x] Day 16: Add the human approval screen
-- [ ] Day 17: Write 30 test cases, including "ignore your rules"
-- [ ] Day 18: Run the tests and record the score
-- [ ] Day 19: Fix failures, add error handling
-- [ ] Day 20: Log every step, time taken and token cost
+- [x] Day 17: Write 30 test cases, including "ignore your rules"
+- [x] Day 18: Run the tests and record the score
+- [x] Day 19: Fix failures, add error handling
+- [x] Day 20: Log every step, time taken and token cost
 - [ ] Day 21: Complete README with screenshots and a demo video
 
 ## Daily push
