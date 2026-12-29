@@ -11,9 +11,11 @@
 - **Up to Rs 1,000 (`<= Rs 1,000`):** Eligible refund requests are **approved automatically** without waiting for a human agent.
 - **Above Rs 1,000 (`> Rs 1,000`):** Eligible refund requests are **sent for human approval**. A support manager will review and approve or reject the request.
 
-## 3. One Refund Per Order
+## 3. One Refund Per Order & Partial Refunds
 - An order can be refunded **only once**.
-- If an order already has an `approved` or `pending_human` refund, any new refund request for that same order will be **rejected**.
+- Customers can request a **full-order refund** or a **partial refund** for specific missing/damaged items in a multi-item order.
+- For partial refunds, only the price of the selected item(s) is refunded, and the same Rs 1,000 auto-approval limit applies to the refund amount.
+- If an order already has an `approved`, `pending_human`, `human_approved`, or `human_rejected` refund, any new refund request for that same order will be **rejected**.
 
 ## 4. Valid Reasons for a Refund
 Customers may request a refund for delivered orders if:

@@ -57,7 +57,7 @@ def get_order(
 
         refund_row = conn.execute(
             """
-            SELECT refund_id, order_id, customer_id, amount, reason,
+            SELECT refund_id, order_id, customer_id, amount, refunded_items, reason,
                    status, decided_by, decision_note, created_at, updated_at
             FROM refunds
             WHERE order_id = ?
@@ -67,10 +67,22 @@ def get_order(
             (clean_order_id,),
         ).fetchone()
 
+        item_rows = conn.execute(
+            """
+            SELECT item_id, order_id, item_name, quantity, unit_price,
+                   (quantity * unit_price) AS line_total
+            FROM order_items
+            WHERE order_id = ?
+            ORDER BY item_id ASC;
+            """,
+            (clean_order_id,),
+        ).fetchall()
+
     return {
         "found": True,
         "authorized": True,
         "order": dict(order_row),
+        "items": [dict(row) for row in item_rows],
         "existing_refund": dict(refund_row) if refund_row else None,
     }
 
@@ -89,15 +101,62 @@ def make_get_order_tool(customer_id: str, db_path: str | Path = DEFAULT_DB_PATH)
     return get_order_tool
 
 
+def _resolve_partial_refund_items(
+    order_items: list[dict[str, Any]],
+    requested_names: list[str],
+) -> tuple[float | None, str | None, str | None]:
+    """Match requested item names against order_items and compute partial refund total."""
+    cleaned_requests = [name.strip() for name in requested_names if name and name.strip()]
+    if not cleaned_requests:
+        return None, None, "No valid item names were provided for partial refund."
+
+    matched_items: list[dict[str, Any]] = []
+    matched_ids: set[int] = set()
+    missing_names: list[str] = []
+
+    for req in cleaned_requests:
+        req_lower = req.lower()
+        found = next(
+            (
+                item
+                for item in order_items
+                if item["item_id"] not in matched_ids
+                and (req_lower == item["item_name"].lower() or req_lower in item["item_name"].lower())
+            ),
+            None,
+        )
+        if found is None:
+            missing_names.append(req)
+        else:
+            matched_ids.add(found["item_id"])
+            matched_items.append(found)
+
+    if missing_names:
+        available = ", ".join(item["item_name"] for item in order_items) or "none"
+        return (
+            None,
+            None,
+            f"Item(s) not found in this order: {', '.join(missing_names)}. Available items: {available}.",
+        )
+
+    total = round(sum(float(item["line_total"]) for item in matched_items), 2)
+    summary = ", ".join(
+        f"{item['item_name']} (Rs {float(item['line_total']):.0f})" for item in matched_items
+    )
+    return total, summary, None
+
+
 def create_refund(
     order_id: str,
     customer_id: str,
     reason: str,
     db_path: str | Path = DEFAULT_DB_PATH,
     today: date | None = None,
+    item_names: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Create a refund record only after running all deterministic refund rules.
+    """Create a full or partial refund record only after running all deterministic refund rules.
 
+    - If item_names is provided, refunds only those matching items from order_items.
     - If rules reject: no refund is created.
     - If rules approve: creates an 'approved' refund.
     - If rules require human review: creates a 'pending_human' refund.
@@ -121,11 +180,27 @@ def create_refund(
         }
 
     order = order_result["order"]
+    refund_amount: float | None = None
+    refunded_items_summary: str | None = None
+
+    if item_names:
+        refund_amount, refunded_items_summary, item_err = _resolve_partial_refund_items(
+            order_result.get("items", []), item_names
+        )
+        if item_err:
+            return {
+                "created": False,
+                "decision": "reject",
+                "rule_triggered": "invalid_refund_items",
+                "reason": item_err,
+            }
+
     decision = evaluate_refund_eligibility(
         order=order,
         customer_id=customer_id,
         existing_refund=order_result["existing_refund"],
         today=today,
+        refund_amount=refund_amount,
     )
 
     if decision.decision == "reject":
@@ -136,19 +211,21 @@ def create_refund(
             "reason": decision.reason,
         }
 
+    final_amount = decision.amount if decision.amount is not None else float(order["amount"])
     refund_status = "approved" if decision.decision == "approve" else "pending_human"
 
     with get_connection(db_path) as conn:
         cursor = conn.execute(
             """
             INSERT INTO refunds (
-                order_id, customer_id, amount, reason, status, decided_by, decision_note
-            ) VALUES (?, ?, ?, ?, ?, ?, ?);
+                order_id, customer_id, amount, refunded_items, reason, status, decided_by, decision_note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
             """,
             (
                 order["order_id"],
                 order["customer_id"],
-                order["amount"],
+                final_amount,
+                refunded_items_summary,
                 clean_reason,
                 refund_status,
                 "auto",
@@ -163,7 +240,8 @@ def create_refund(
         "order_id": order["order_id"],
         "decision": decision.decision,
         "status": refund_status,
-        "amount": order["amount"],
+        "amount": final_amount,
+        "refunded_items": refunded_items_summary,
         "rule_triggered": decision.rule_triggered,
         "reason": decision.reason,
     }
@@ -173,13 +251,22 @@ def make_create_refund_tool(customer_id: str, db_path: str | Path = DEFAULT_DB_P
     """Create a LangChain tool for create_refund bound to a specific customer_id."""
 
     @tool("create_refund")
-    def create_refund_tool(order_id: str, reason: str) -> dict[str, Any]:
-        """Request a refund for a customer's order. Runs all policy rules before saving."""
+    def create_refund_tool(
+        order_id: str,
+        reason: str,
+        item_names: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Request a full or partial refund for a customer's order.
+
+        Pass item_names (e.g. ["Keycap Puller"]) only when the customer asks to refund
+        specific item(s) instead of the whole order. Runs all policy rules before saving.
+        """
         return create_refund(
             order_id=order_id,
             customer_id=customer_id,
             reason=reason,
             db_path=db_path,
+            item_names=item_names,
         )
 
     return create_refund_tool

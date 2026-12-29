@@ -35,6 +35,7 @@ def evaluate_refund_eligibility(
     customer_id: str,
     existing_refund: dict[str, Any] | None = None,
     today: date | None = None,
+    refund_amount: float | None = None,
 ) -> RefundDecision:
     """Evaluate all refund rules for a given order and customer.
 
@@ -43,7 +44,8 @@ def evaluate_refund_eligibility(
     2. One refund per order
     3. Order delivered status
     4. 7-day delivery window
-    5. Rs 1,000 auto-approval vs human-approval threshold
+    5. Valid refund amount (supports partial refunds up to order total)
+    6. Rs 1,000 auto-approval vs human-approval threshold
     """
     clean_customer_id = customer_id.strip().upper()
     order_customer_id = str(order.get("customer_id", "")).strip().upper()
@@ -77,7 +79,17 @@ def evaluate_refund_eligibility(
     delivered_date = date.fromisoformat(str(delivered_date_raw))
     ref_date = today or date.today()
     days_since_delivery = (ref_date - delivered_date).days
-    amount = float(order.get("amount", 0.0))
+    order_total = float(order.get("amount", 0.0))
+    amount = float(refund_amount) if refund_amount is not None else order_total
+
+    if amount <= 0 or amount > order_total:
+        return RefundDecision(
+            decision="reject",
+            reason=f"Invalid refund amount Rs {amount:.2f}: must be greater than Rs 0 and at most Rs {order_total:.2f}.",
+            rule_triggered="invalid_refund_amount",
+            days_since_delivery=days_since_delivery,
+            amount=amount,
+        )
 
     if days_since_delivery < 0:
         return RefundDecision(

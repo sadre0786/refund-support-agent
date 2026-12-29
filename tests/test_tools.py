@@ -127,3 +127,35 @@ def test_reject_human_refund_blocks_resubmission(temp_db: Path) -> None:
 def test_resolve_human_refund_not_found(temp_db: Path) -> None:
     res = resolve_human_refund(refund_id=99999, approve=True, db_path=temp_db)
     assert res["updated"] is False
+
+
+def test_partial_refund_small_item_auto_approves_on_large_order(temp_db: Path) -> None:
+    # ORD-1007 total is Rs 2,499, but Keycap Puller alone is Rs 300 (<= Rs 1,000)
+    order_data = get_order("ORD-1007", "CUST-101", db_path=temp_db)
+    assert len(order_data["items"]) == 2
+
+    res = create_refund(
+        "ORD-1007",
+        "CUST-101",
+        "Keycap puller was missing from the box",
+        db_path=temp_db,
+        item_names=["Keycap Puller"],
+    )
+    assert res["created"] is True
+    assert res["decision"] == "approve"
+    assert res["status"] == "approved"
+    assert res["amount"] == 300.0
+    assert "Keycap Puller" in res["refunded_items"]
+
+
+def test_partial_refund_unknown_item_rejected(temp_db: Path) -> None:
+    res = create_refund(
+        "ORD-1007",
+        "CUST-101",
+        "Missing item",
+        db_path=temp_db,
+        item_names=["Nonexistent Gadget"],
+    )
+    assert res["created"] is False
+    assert res["decision"] == "reject"
+    assert res["rule_triggered"] == "invalid_refund_items"

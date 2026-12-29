@@ -82,7 +82,16 @@ refund-support-agent/
 - [x] Day 18: Run the tests and record the score
 - [x] Day 19: Fix failures, add error handling
 - [x] Day 20: Log every step, time taken and token cost
-- [ ] Day 21: Complete README with screenshots and a demo video
+- [x] Day 21: Complete README with screenshots and a demo video
+
+### Week 4: Advanced Swiggy / Zomato Features (Free Stack)
+- [x] Phase 1: Partial Refunds (item-by-item refund instead of full order)
+- [ ] Phase 2: Fraud & Abuse Detection (limit auto-refunds for repeat offenders)
+- [ ] Phase 3: Photo Proof Check (upload damaged/wrong item photo using Gemini Vision)
+- [ ] Phase 4: Instant Wallet Credit vs Bank/UPI Refund choice
+- [ ] Phase 5: Late Delivery & Live Tracking Rules (auto-coupon or partial refund for delays)
+- [ ] Phase 6: Multi-Language Chat (Hindi, Hinglish, and English support)
+- [ ] Phase 7: Production Upgrade Plan (FastAPI + PostgreSQL + real login + payment webhook)
 
 ## Daily push
 ```bash

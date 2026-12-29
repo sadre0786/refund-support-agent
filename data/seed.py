@@ -47,6 +47,38 @@ def build_fake_orders(ref_date: date | None = None) -> list[tuple]:
     ]
 
 
+def build_fake_order_items(orders: list[tuple]) -> list[tuple]:
+    """Return item-level breakdown rows for multi-item and single-item orders."""
+    multi_item_map = {
+        "ORD-1002": [
+            ("ORD-1002", "Wireless Mouse", 1, 799.0),
+            ("ORD-1002", "AA Battery Pack", 1, 100.0),
+        ],
+        "ORD-1004": [
+            ("ORD-1004", "Screen Protector", 2, 149.5),
+        ],
+        "ORD-1007": [
+            ("ORD-1007", "Mechanical Keyboard", 1, 2199.0),
+            ("ORD-1007", "Keycap Puller", 1, 300.0),
+        ],
+        "ORD-1010": [
+            ("ORD-1010", "Desk Lamp Pro", 1, 1299.0),
+            ("ORD-1010", "USB Power Adapter", 1, 300.0),
+        ],
+    }
+
+    items: list[tuple] = []
+    for order in orders:
+        order_id = order[0]
+        item_name = order[3]
+        amount = order[4]
+        if order_id in multi_item_map:
+            items.extend(multi_item_map[order_id])
+        else:
+            items.append((order_id, item_name, 1, amount))
+    return items
+
+
 def build_fake_refunds() -> list[tuple]:
     """Return initial refund records for duplicate-refund and human-queue testing."""
     return [
@@ -62,17 +94,27 @@ def seed_database(db_path: str | Path = DEFAULT_DB_PATH, reset: bool = False, re
     with get_connection(db_path) as conn:
         if reset:
             conn.execute("DELETE FROM refunds;")
+            conn.execute("DELETE FROM order_items;")
             conn.execute("DELETE FROM orders;")
 
         existing_count = conn.execute("SELECT COUNT(*) FROM orders;").fetchone()[0]
         if existing_count == 0:
+            fake_orders = build_fake_orders(ref_date=ref_date)
             conn.executemany(
                 """
                 INSERT INTO orders (
                     order_id, customer_id, customer_name, item_name, amount, status, order_date, delivered_date
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
                 """,
-                build_fake_orders(ref_date=ref_date),
+                fake_orders,
+            )
+            conn.executemany(
+                """
+                INSERT INTO order_items (
+                    order_id, item_name, quantity, unit_price
+                ) VALUES (?, ?, ?, ?);
+                """,
+                build_fake_order_items(fake_orders),
             )
             conn.executemany(
                 """
@@ -82,6 +124,18 @@ def seed_database(db_path: str | Path = DEFAULT_DB_PATH, reset: bool = False, re
                 """,
                 build_fake_refunds(),
             )
+        else:
+            existing_items = conn.execute("SELECT COUNT(*) FROM order_items;").fetchone()[0]
+            if existing_items == 0:
+                fake_orders = build_fake_orders(ref_date=ref_date)
+                conn.executemany(
+                    """
+                    INSERT INTO order_items (
+                        order_id, item_name, quantity, unit_price
+                    ) VALUES (?, ?, ?, ?);
+                    """,
+                    build_fake_order_items(fake_orders),
+                )
 
         total = conn.execute("SELECT COUNT(*) FROM orders;").fetchone()[0]
     return total
