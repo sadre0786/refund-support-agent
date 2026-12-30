@@ -10,6 +10,7 @@
 ## 2. Refund Approval Limits
 - **Up to Rs 1,000 (`<= Rs 1,000`):** Eligible refund requests are **approved automatically** without waiting for a human agent.
 - **Above Rs 1,000 (`> Rs 1,000`):** Eligible refund requests are **sent for human approval**. A support manager will review and approve or reject the request.
+- **Repeat Refund Check (Fraud Protection):** Customers with **2 or more refunds in the last 30 days** are automatically sent for **human approval**, even for orders up to Rs 1,000.
 
 ## 3. One Refund Per Order & Partial Refunds
 - An order can be refunded **only once**.

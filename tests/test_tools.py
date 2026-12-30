@@ -159,3 +159,41 @@ def test_partial_refund_unknown_item_rejected(temp_db: Path) -> None:
     assert res["created"] is False
     assert res["decision"] == "reject"
     assert res["rule_triggered"] == "invalid_refund_items"
+
+
+def test_fraud_repeat_refunder_escalates_third_small_refund(temp_db: Path) -> None:
+    from datetime import date, timedelta
+    from data.db import get_connection
+
+    today = date.today()
+    with get_connection(temp_db) as conn:
+        conn.execute(
+            """
+            INSERT INTO orders (
+                order_id, customer_id, customer_name, item_name, amount, status, order_date, delivered_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+            """,
+            (
+                "ORD-1099",
+                "CUST-101",
+                "Aarav Sharma",
+                "Charging Brick",
+                350.0,
+                "delivered",
+                (today - timedelta(days=2)).isoformat(),
+                (today - timedelta(days=1)).isoformat(),
+            ),
+        )
+
+    # First 2 small refunds auto-approve
+    r1 = create_refund("ORD-1001", "CUST-101", "Broken cable", db_path=temp_db)
+    r2 = create_refund("ORD-1002", "CUST-101", "Broken mouse", db_path=temp_db)
+    assert r1["status"] == "approved"
+    assert r2["status"] == "approved"
+
+    # 3rd small refund within 30 days must go to human approval
+    r3 = create_refund("ORD-1099", "CUST-101", "Broken brick", db_path=temp_db)
+    assert r3["created"] is True
+    assert r3["decision"] == "human_approval"
+    assert r3["status"] == "pending_human"
+    assert r3["rule_triggered"] == "fraud_repeat_refunder"

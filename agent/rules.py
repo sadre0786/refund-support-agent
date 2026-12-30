@@ -9,6 +9,8 @@ from typing import Any, Literal
 
 MAX_REFUND_DAYS = 7
 AUTO_APPROVE_LIMIT_RS = 1000.0
+MAX_RECENT_AUTO_REFUNDS = 2
+FRAUD_LOOKBACK_DAYS = 30
 BLOCKING_REFUND_STATUSES = frozenset(
     {"approved", "pending_human", "human_approved", "human_rejected"}
 )
@@ -36,6 +38,7 @@ def evaluate_refund_eligibility(
     existing_refund: dict[str, Any] | None = None,
     today: date | None = None,
     refund_amount: float | None = None,
+    recent_refund_count: int = 0,
 ) -> RefundDecision:
     """Evaluate all refund rules for a given order and customer.
 
@@ -45,7 +48,8 @@ def evaluate_refund_eligibility(
     3. Order delivered status
     4. 7-day delivery window
     5. Valid refund amount (supports partial refunds up to order total)
-    6. Rs 1,000 auto-approval vs human-approval threshold
+    6. Fraud / repeat-refunder check (escalates to human if >= 2 recent refunds)
+    7. Rs 1,000 auto-approval vs human-approval threshold
     """
     clean_customer_id = customer_id.strip().upper()
     order_customer_id = str(order.get("customer_id", "")).strip().upper()
@@ -105,6 +109,19 @@ def evaluate_refund_eligibility(
             decision="reject",
             reason=f"Refund window expired: order was delivered {days_since_delivery} days ago (maximum allowed is {MAX_REFUND_DAYS} days).",
             rule_triggered="delivery_window_expired",
+            days_since_delivery=days_since_delivery,
+            amount=amount,
+        )
+
+    if recent_refund_count >= MAX_RECENT_AUTO_REFUNDS:
+        return RefundDecision(
+            decision="human_approval",
+            reason=(
+                f"Escalated for human approval: customer already has {recent_refund_count} "
+                f"refund(s) in the last {FRAUD_LOOKBACK_DAYS} days "
+                f"(auto-approval limit is {MAX_RECENT_AUTO_REFUNDS})."
+            ),
+            rule_triggered="fraud_repeat_refunder",
             days_since_delivery=days_since_delivery,
             amount=amount,
         )

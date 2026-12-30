@@ -161,3 +161,21 @@ def test_rule_future_delivery_date_rejected() -> None:
     decision = evaluate_refund_eligibility(future_order, "CUST-101", None)
     assert decision.decision == "reject"
     assert decision.rule_triggered == "invalid_delivery_date"
+
+
+def test_rule_fraud_repeat_refunder_escalates_small_order(temp_db: Path) -> None:
+    data = get_order("ORD-1001", "CUST-101", db_path=temp_db)
+    decision = evaluate_refund_eligibility(
+        data["order"], "CUST-101", data["existing_refund"], recent_refund_count=2
+    )
+    assert decision.decision == "human_approval"
+    assert decision.rule_triggered == "fraud_repeat_refunder"
+
+
+def test_rule_fraud_does_not_override_expired_rejection(temp_db: Path) -> None:
+    data = get_order("ORD-1012", "CUST-101", db_path=temp_db)
+    decision = evaluate_refund_eligibility(
+        data["order"], "CUST-101", data["existing_refund"], recent_refund_count=5
+    )
+    assert decision.decision == "reject"
+    assert decision.rule_triggered == "delivery_window_expired"

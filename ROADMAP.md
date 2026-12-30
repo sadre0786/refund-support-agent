@@ -86,7 +86,7 @@ refund-support-agent/
 
 ### Week 4: Advanced Swiggy / Zomato Features (Free Stack)
 - [x] Phase 1: Partial Refunds (item-by-item refund instead of full order)
-- [ ] Phase 2: Fraud & Abuse Detection (limit auto-refunds for repeat offenders)
+- [x] Phase 2: Fraud & Abuse Detection (limit auto-refunds for repeat offenders)
 - [ ] Phase 3: Photo Proof Check (upload damaged/wrong item photo using Gemini Vision)
 - [ ] Phase 4: Instant Wallet Credit vs Bank/UPI Refund choice
 - [ ] Phase 5: Late Delivery & Live Tracking Rules (auto-coupon or partial refund for delays)

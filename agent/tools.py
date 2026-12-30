@@ -7,8 +7,32 @@ from typing import Any
 from langchain_core.tools import tool
 
 from agent.rag import DEFAULT_POLICY_PATH, search_policy
-from agent.rules import evaluate_refund_eligibility
+from agent.rules import FRAUD_LOOKBACK_DAYS, evaluate_refund_eligibility
 from data.db import DEFAULT_DB_PATH, get_connection
+
+
+def count_recent_customer_refunds(
+    customer_id: str,
+    days: int = FRAUD_LOOKBACK_DAYS,
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> int:
+    """Count approved or pending refunds for a customer within the last N days."""
+    clean_customer_id = customer_id.strip().upper()
+    if not clean_customer_id:
+        return 0
+
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS cnt
+            FROM refunds
+            WHERE UPPER(customer_id) = ?
+              AND status IN ('approved', 'pending_human', 'human_approved')
+              AND created_at >= datetime('now', ?);
+            """,
+            (clean_customer_id, f"-{int(days)} days"),
+        ).fetchone()
+    return int(row["cnt"]) if row else 0
 
 
 def get_order(
@@ -195,12 +219,14 @@ def create_refund(
                 "reason": item_err,
             }
 
+    recent_refund_count = count_recent_customer_refunds(customer_id=customer_id, db_path=db_path)
     decision = evaluate_refund_eligibility(
         order=order,
         customer_id=customer_id,
         existing_refund=order_result["existing_refund"],
         today=today,
         refund_amount=refund_amount,
+        recent_refund_count=recent_refund_count,
     )
 
     if decision.decision == "reject":
